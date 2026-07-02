@@ -1,0 +1,54 @@
+version: "3.9"
+
+services:
+
+  # ── FastAPI Backend ──────────────────────────────────────────────────────
+  backend:
+    build: .
+    container_name: ai_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - DATABASE_URL=sqlite+aiosqlite:///./chat.db
+      - CHROMA_DB_PATH=/app/vectordb/chroma_store
+      - APP_ENV=production
+      - LOG_LEVEL=INFO
+      - GROQ_MODEL=${GROQ_MODEL:-llama-3.3-70b-versatile}
+      - MAX_REDIS_MESSAGES=20
+      - TITLE_TRIGGER_COUNT=5
+      - SUMMARY_TRIGGER_COUNT=20
+    volumes:
+      - ./uploads:/app/uploads
+      - ./audio_outputs:/app/audio_outputs
+      - ./logs:/app/logs
+      - chroma_data:/app/vectordb/chroma_store
+      - sqlite_data:/app/chat.db
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Redis ─────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: ai_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  chroma_data:
+  redis_data:
+  sqlite_data:
